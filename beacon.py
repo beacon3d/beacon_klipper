@@ -94,6 +94,9 @@ class BeaconProbe:
         self.skip_firmware_version_check = config.getboolean(
             "skip_firmware_version_check", False
         )
+        self.axis_twist_compensation_cache = config.getboolean(
+            "axis_twist_compensation_cache", False
+        )
 
         # Load models
         self.model = None
@@ -288,12 +291,54 @@ class BeaconProbe:
                     )
 
             elif hasattr(manual_probe, "ProbeResult"):
+                atc = self.mod_axis_twist_comp
+                if self.axis_twist_compensation_cache and hasattr(
+                    atc, "_get_interpolated_z_compensation"
+                ):
+                    cache = [None, None, None, None, 0.0]
 
-                def _update_compensation(pos, probe):
-                    cpos = [self.compat_create_probe_result(pos)]
-                    bed_z = cpos[0].bed_z
-                    self.mod_axis_twist_comp._update_z_compensation_value(cpos)
-                    return cpos[0].bed_z - bed_z
+                    def _update_compensation(pos, probe):
+                        px = pos[0]
+                        py = pos[1]
+                        zc = getattr(atc, "z_compensations", None)
+                        zyc = getattr(atc, "zy_compensations", None)
+                        if (
+                            cache[0] is zc
+                            and cache[1] is zyc
+                            and cache[2] is not None
+                            and abs(px - cache[2]) < 0.1
+                            and abs(py - cache[3]) < 0.1
+                        ):
+                            return cache[4]
+                        zo = 0.0
+                        if zc:
+                            zo += atc._get_interpolated_z_compensation(
+                                px + self.x_offset,
+                                zc,
+                                atc.compensation_start_x,
+                                atc.compensation_end_x,
+                            )
+                        if zyc:
+                            zo += atc._get_interpolated_z_compensation(
+                                py + self.y_offset,
+                                zyc,
+                                atc.compensation_start_y,
+                                atc.compensation_end_y,
+                            )
+                        cache[0] = zc
+                        cache[1] = zyc
+                        cache[2] = px
+                        cache[3] = py
+                        cache[4] = zo
+                        return zo
+
+                else:
+
+                    def _update_compensation(pos, probe):
+                        cpos = [self.compat_create_probe_result(pos)]
+                        bed_z = cpos[0].bed_z
+                        atc._update_z_compensation_value(cpos)
+                        return cpos[0].bed_z - bed_z
 
                 self.get_z_compensation_value = _update_compensation
             else:
