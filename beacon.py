@@ -1523,7 +1523,7 @@ class BeaconProbe:
 
         deviation_sum = 0
         for i in range(len(zs)):
-            deviation_sum += pow(zs[2] - avg_value, 2.0)
+            deviation_sum += pow(zs[i] - avg_value, 2.0)
         sigma = (deviation_sum / len(zs)) ** 0.5
 
         gcmd.respond_info(
