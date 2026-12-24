@@ -3161,8 +3161,6 @@ class BeaconMeshHelper:
                 gcmd, None
             )
             if getattr(selected, "beacon", None) is not self.beacon:
-                if hasattr(self.bm.bmc, "zero_ref_pos"):
-                    self.bm.bmc.zero_ref_pos = self.zero_ref_pos
                 self.prev_gcmd(gcmd)
                 return
             probe_method = selected.method
@@ -3171,13 +3169,6 @@ class BeaconMeshHelper:
         if method == "beacon":
             self.calibrate(gcmd)
         else:
-            # For backwards compatibility, ZRP is specified in probe coordinates.
-            # When in contact mode, we need to remove the offset first
-            if hasattr(self.bm.bmc, "zero_ref_pos"):
-                zrp = self.zero_ref_pos
-                if zrp is not None and probe_method == "contact":
-                    zrp = (zrp[0] + self.beacon.x_offset, zrp[1] + self.beacon.y_offset)
-                self.bm.bmc.zero_ref_pos = zrp
             # In contact mode, clamp MESH_MIN and MESH_MAX in case they aren't given, to
             # ensure the requested area is safe to probe. This results in a slightly smaller
             # mesh but guarantees it can be processed.
